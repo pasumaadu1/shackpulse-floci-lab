@@ -1,0 +1,74 @@
+# =====================================================================
+# Floci Multi-Cloud Local Emulators (AWS + Azure + GCP) + Postgres DB
+# =====================================================================
+# - floci-az  (Azure) : http://localhost:4577  (UI: http://localhost:4577/_floci/ui)
+# - floci-aws (AWS)   : http://localhost:4566
+# - floci-gcp (GCP)   : http://localhost:4588
+# - azure-pg  (Managed Postgres Simulator for Dev & Prod) : localhost:5433
+# =====================================================================
+
+services:
+  # 1. Azure Emulator (Key Vault, ACR, AKS, Entra ID, Monitor, Postgres API)
+  floci-az:
+    image: floci/floci-az:latest
+    container_name: floci-az
+    ports:
+      - "4577:4577"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci_az_data:/app/data
+    environment:
+      FLOCI_AZ_TLS_ENABLED: "true"
+      FLOCI_AZ_HOSTNAME: floci-az
+    restart: unless-stopped
+
+  # 2. AWS Emulator (Secrets Manager, S3, RDS, IAM, ECR, SQS)
+  floci-aws:
+    image: floci/floci:latest
+    container_name: floci-aws
+    ports:
+      - "4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci_aws_data:/app/data
+    restart: unless-stopped
+
+  # 3. GCP Emulator (Secret Manager, GCS, Pub/Sub, Firestore)
+  floci-gcp:
+    image: floci/floci-gcp:latest
+    container_name: floci-gcp
+    ports:
+      - "4588:4588"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci_gcp_data:/app/data
+    environment:
+      FLOCI_GCP_HOSTNAME: floci-gcp
+      FLOCI_GCP_BASE_URL: http://localhost:4588
+      FLOCI_GCP_STORAGE_MODE: hybrid
+    restart: unless-stopped
+
+  # 4. External Managed PostgreSQL Server (Simulates Azure Database for PostgreSQL Flexible Server)
+  # Sits outside Kubernetes cluster just like in the video (shackpulse_dev & shackpulse_prod)
+  azure-pg:
+    image: postgres:16-alpine
+    container_name: psql-devopsshack-shackpulse
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: shackpulseadmin
+      POSTGRES_PASSWORD: AdminPgPassword123!
+      POSTGRES_DB: postgres
+    volumes:
+      - azure_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shackpulseadmin -d postgres"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  floci_az_data:
+  floci_aws_data:
+  floci_gcp_data:
+  azure_pg_data:
